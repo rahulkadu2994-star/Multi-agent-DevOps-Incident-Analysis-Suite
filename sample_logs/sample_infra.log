@@ -1,0 +1,14 @@
+2024-07-04T14:22:01Z ERROR [metrics-collector] No space left on device: /var/lib/prometheus
+2024-07-04T14:22:03Z CRITICAL [metrics-collector] disk full on node worker-03 — IO error writing WAL segment
+2024-07-04T14:22:08Z ERROR [search-api] MySQL deadlock detected on index_orders_status
+2024-07-04T14:22:10Z ERROR [search-api] postgres connection refused host=db-replica-2:5432
+2024-07-04T14:22:15Z WARN  [ingress-nginx] 503 Service Unavailable upstream=search-api
+2024-07-04T14:22:18Z ERROR [ingress-nginx] 504 Gateway Timeout waiting for backend host=search-api:8080
+2024-07-04T14:22:22Z ERROR [cache-redis] DNS resolution failed for redis-cluster.internal
+2024-07-04T14:22:28Z ERROR [user-service] 403 Forbidden — token expired for API key svc-prod-88
+2024-07-04T14:22:31Z ERROR [user-service] unauthorized access attempt from IP 10.0.4.55
+2024-07-04T14:22:35Z CRITICAL [ml-worker] Java heap memory limit exceeded — OOM in training job batch-441
+2024-07-04T14:22:40Z FATAL [ml-worker] Pod evicted from node gpu-pool-1 due to memory pressure
+2024-07-04T14:22:45Z ERROR [deploy-bot] ImagePullBackOff pod=ml-worker-9a2b1c — failed to pull image registry/ml:v2.4.1
+2024-07-04T14:22:50Z ERROR [reporting-job] Traceback (most recent call last): KeyError in aggregate_daily_stats
+2024-07-04T14:22:55Z ERROR [reporting-job] RuntimeException: stack trace at ReportPipeline.run line 882

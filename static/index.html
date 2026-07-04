@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Incident Analysis Dashboard</title>
+  <style>
+    :root {
+      --bg: #0a0e17;
+      --surface: #131b2b;
+      --surface2: #1a2438;
+      --border: #2a3650;
+      --text: #e8edf5;
+      --muted: #8b9cb3;
+      --accent: #3b82f6;
+      --accent-dim: #1e3a5f;
+      --critical: #ef4444;
+      --high: #f97316;
+      --medium: #60a5fa;
+      --ok: #22c55e;
+      --warn: #eab308;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      min-height: 100vh;
+    }
+    .sidebar {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 1.5rem 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+    .logo { font-size: 1rem; font-weight: 700; line-height: 1.3; }
+    .logo span { color: var(--accent); display: block; font-size: .75rem; font-weight: 500; margin-top: .25rem; }
+    .nav-label { font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: .5rem; }
+    .main { padding: 1.5rem 2rem; overflow-x: hidden; }
+    header.top { margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem; }
+    header.top h1 { margin: 0; font-size: 1.5rem; }
+    header.top p { margin: .25rem 0 0; color: var(--muted); font-size: .9rem; }
+    .actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      margin-bottom: 1rem;
+    }
+    .card h3 { margin: 0 0 1rem; font-size: .95rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+    .upload-row { display: flex; gap: .75rem; flex-wrap: wrap; align-items: center; }
+    input[type=file] {
+      flex: 1; min-width: 180px;
+      background: var(--surface2);
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      padding: .5rem;
+      color: var(--text);
+    }
+    button, .btn {
+      background: var(--accent);
+      color: white;
+      border: none;
+      padding: .6rem 1.1rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: .875rem;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: .35rem;
+    }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    .btn-outline {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-success { background: #15803d; }
+    .status { color: var(--muted); margin-top: .75rem; font-size: .875rem; }
+    .status.loading { color: var(--accent); }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: .75rem;
+      margin-bottom: 1rem;
+    }
+    .kpi {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem .75rem;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: .35rem;
+      transition: border-color .2s, transform .15s;
+    }
+    .kpi:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .kpi-icon {
+      width: 42px; height: 42px;
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(59, 130, 246, .12);
+      margin-bottom: .15rem;
+    }
+    .kpi-icon img { width: 24px; height: 24px; object-fit: contain; }
+    .kpi.critical .kpi-icon { background: rgba(239, 68, 68, .15); }
+    .kpi.ok .kpi-icon { background: rgba(34, 197, 94, .15); }
+    .kpi.warn .kpi-icon { background: rgba(234, 179, 8, .15); }
+    .kpi.agents .kpi-icon { background: rgba(168, 85, 247, .15); }
+    .kpi.cookbooks .kpi-icon { background: rgba(34, 197, 94, .12); }
+    .kpi .val { font-size: 1.75rem; font-weight: 700; line-height: 1; }
+    .kpi .lbl { font-size: .7rem; color: var(--muted); text-transform: uppercase; margin-top: .35rem; }
+    .kpi.critical .val { color: var(--critical); }
+    .kpi.ok .val { color: var(--ok); }
+    .kpi.warn .val { color: var(--warn); }
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 1rem;
+    }
+    @media (max-width: 960px) { .layout { grid-template-columns: 1fr; } .sidebar { display: none; } .dashboard-grid { grid-template-columns: 1fr; } }
+    .pipeline {
+      display: flex;
+      gap: .35rem;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .pipe-step {
+      flex: 1;
+      min-width: 100px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: .65rem .5rem;
+      text-align: center;
+      font-size: .75rem;
+    }
+    .pipe-step.done { border-color: var(--ok); background: #14532d22; }
+    .pipe-step.fail { border-color: var(--critical); background: #451a1a44; }
+    .pipe-step .icon { font-size: 1.1rem; display: block; margin-bottom: .2rem; }
+    .pipe-arrow { color: var(--muted); font-size: .8rem; }
+    .issue-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem;
+      margin-bottom: .75rem;
+    }
+    .issue-card:last-child { margin-bottom: 0; }
+    .badge {
+      display: inline-block;
+      padding: .12rem .45rem;
+      border-radius: 999px;
+      font-size: .65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .badge.critical { background: #451a1a; color: #fca5a5; }
+    .badge.high { background: #431407; color: #fdba74; }
+    .badge.medium { background: #1e3a5f; color: #93c5fd; }
+    .badge.low { background: #14532d; color: #86efac; }
+    .cat-tag {
+      display: inline-block;
+      background: var(--accent-dim);
+      color: #93c5fd;
+      padding: .1rem .4rem;
+      border-radius: 4px;
+      font-size: .7rem;
+      margin-left: .35rem;
+    }
+    ul { margin: .35rem 0 0; padding-left: 1.1rem; font-size: .875rem; }
+    ul li { margin-bottom: .2rem; }
+    .trace-item {
+      display: flex;
+      gap: .75rem;
+      padding: .65rem 0;
+      border-bottom: 1px solid var(--border);
+      font-size: .875rem;
+    }
+    .trace-item:last-child { border-bottom: none; }
+    .trace-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--ok);
+      margin-top: .45rem;
+      flex-shrink: 0;
+    }
+    .trace-dot.fail { background: var(--critical); }
+    .trace-dot.skip { background: var(--muted); }
+    .trace-agent { font-weight: 600; color: var(--accent); font-size: .8rem; }
+    .trace-summary { color: var(--muted); font-size: .8rem; }
+    .jira-link {
+      display: block;
+      padding: .5rem .75rem;
+      background: var(--surface2);
+      border-radius: 6px;
+      margin-bottom: .4rem;
+      color: var(--accent);
+      text-decoration: none;
+      font-size: .875rem;
+    }
+    .jira-link:hover { background: var(--accent-dim); }
+    .run-list { list-style: none; margin: 0; padding: 0; }
+    .run-list li {
+      padding: .5rem .65rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: .8rem;
+      margin-bottom: .25rem;
+      border: 1px solid transparent;
+    }
+    .run-list li:hover { background: var(--surface2); border-color: var(--border); }
+    .run-list li.active { background: var(--accent-dim); border-color: var(--accent); }
+    .run-list .rid { font-family: monospace; font-size: .75rem; color: var(--muted); }
+    .hidden { display: none; }
+    .empty { color: var(--muted); font-size: .875rem; font-style: italic; }
+    .section-title { font-size: 1rem; font-weight: 600; margin: 0 0 .75rem; }
+    .btn-chart { background: #7c3aed; }
+    .btn-chart:hover { background: #6d28d9; }
+    .modal-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0, 0, 0, .65);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 1000; padding: 1rem;
+    }
+    .modal-overlay.hidden { display: none !important; }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      width: min(520px, 100%);
+      padding: 1.25rem 1.5rem 1.5rem;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, .45);
+    }
+    .modal-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 1rem;
+    }
+    .modal-header h2 { margin: 0; font-size: 1.1rem; }
+    .modal-close {
+      background: transparent; border: none; color: var(--muted);
+      font-size: 1.4rem; cursor: pointer; padding: 0 .25rem; line-height: 1;
+    }
+    .modal-close:hover { color: var(--text); }
+    .chart-tabs { display: flex; gap: .5rem; margin-bottom: 1rem; }
+    .chart-tabs button {
+      flex: 1; background: var(--surface2); color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    .chart-tabs button.active {
+      background: var(--accent-dim); color: var(--accent);
+      border-color: var(--accent);
+    }
+    .chart-wrap {
+      position: relative; height: 280px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .chart-wrap canvas { max-height: 280px; }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="logo">
+        DevOps Incident Suite
+        <span>Multi-agent LangGraph</span>
+      </div>
+      <div>
+        <div class="nav-label">Recent Runs</div>
+        <ul class="run-list" id="runList">
+          <li class="empty">No runs yet</li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="top">
+        <div>
+          <h1>Incident Analysis Dashboard</h1>
+          <p>Upload ops logs · 5 agents analyze · Slack & JIRA actions</p>
+        </div>
+        <div class="actions hidden" id="headerActions">
+          <button class="btn-chart" id="chartBtn" type="button">📊 Pie Chart</button>
+          <button class="btn-outline" id="downloadBtn" type="button">⬇ Download JSON</button>
+          <a class="btn btn-outline" id="apiDownloadLink" href="#" download>API Export</a>
+        </div>
+      </header>
+
+      <section class="card">
+        <div class="upload-row">
+          <input type="file" id="logFile" accept=".log,.txt,.json" />
+          <button id="analyzeBtn" type="button">Analyze Log</button>
+        </div>
+        <p class="status" id="status">Ready — upload a log file or try <code>sample_logs/sample_app.log</code></p>
+      </section>
+
+      <section id="dashboard" class="hidden">
+        <div class="kpi-grid" id="kpiGrid"></div>
+
+        <div class="card">
+          <h3>Agent Pipeline</h3>
+          <div class="pipeline" id="pipeline"></div>
+        </div>
+
+        <div class="dashboard-grid">
+          <div>
+            <div class="card">
+              <h3>Detected Issues & Remediations</h3>
+              <div id="issues"></div>
+            </div>
+          </div>
+          <div>
+            <div class="card">
+              <h3>Agent Trace</h3>
+              <div id="traces"></div>
+            </div>
+            <div class="card">
+              <h3>JIRA Tickets</h3>
+              <div id="jiraSection"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal-overlay hidden" id="chartModal">
+    <div class="modal" role="dialog" aria-labelledby="chartModalTitle">
+      <div class="modal-header">
+        <h2 id="chartModalTitle">Issue Breakdown</h2>
+        <button class="modal-close" id="closeChartModal" type="button" aria-label="Close">&times;</button>
+      </div>
+      <div class="chart-tabs">
+        <button type="button" class="active" data-chart="category">By Category</button>
+        <button type="button" data-chart="severity">By Severity</button>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="issuePieChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentData = null;
+    let pieChart = null;
+    let chartMode = 'category';
+
+    const btn = document.getElementById('analyzeBtn');
+    const fileInput = document.getElementById('logFile');
+    const statusEl = document.getElementById('status');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const chartBtn = document.getElementById('chartBtn');
+    const chartModal = document.getElementById('chartModal');
+    const closeChartModal = document.getElementById('closeChartModal');
+    const apiDownloadLink = document.getElementById('apiDownloadLink');
+    const headerActions = document.getElementById('headerActions');
+
+    const CHART_COLORS = [
+      '#3b82f6', '#ef4444', '#f97316', '#22c55e', '#a855f7',
+      '#eab308', '#06b6d4', '#ec4899', '#84cc16', '#64748b'
+    ];
+    const SEVERITY_COLORS = {
+      critical: '#ef4444',
+      high: '#f97316',
+      medium: '#60a5fa',
+      low: '#22c55e'
+    };
+
+    btn.addEventListener('click', runAnalysis);
+    downloadBtn.addEventListener('click', downloadJson);
+    chartBtn.addEventListener('click', openChartModal);
+    closeChartModal.addEventListener('click', closeChart);
+    chartModal.addEventListener('click', e => { if (e.target === chartModal) closeChart(); });
+    document.querySelectorAll('.chart-tabs button').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.chart-tabs button').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        chartMode = tab.dataset.chart;
+        if (currentData) renderPieChart(currentData, chartMode);
+      });
+    });
+    loadRecentRuns();
+
+    async function loadRecentRuns() {
+      try {
+        const res = await fetch('/api/runs');
+        const runs = await res.json();
+        const list = document.getElementById('runList');
+        if (!runs.length) {
+          list.innerHTML = '<li class="empty">No runs yet</li>';
+          return;
+        }
+        list.innerHTML = runs.slice(0, 10).map(r => `
+          <li data-id="${r.run_id}">
+            <div>${r.filename}</div>
+            <div class="rid">${r.run_id.slice(0, 8)}… · ${r.issue_count} issues · ${r.critical_count} critical</div>
+          </li>`).join('');
+        list.querySelectorAll('li[data-id]').forEach(li => {
+          li.addEventListener('click', () => loadRun(li.dataset.id));
+        });
+      } catch (_) {}
+    }
+
+    async function loadRun(runId) {
+      statusEl.textContent = `Loading run ${runId}…`;
+      try {
+        const res = await fetch(`/api/runs/${runId}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Not found');
+        renderDashboard(data);
+        statusEl.textContent = `Loaded run ${runId}`;
+        document.querySelectorAll('.run-list li').forEach(li => {
+          li.classList.toggle('active', li.dataset.id === runId);
+        });
+      } catch (err) {
+        statusEl.textContent = `Error: ${err.message}`;
+      }
+    }
+
+    async function runAnalysis() {
+      const file = fileInput.files[0];
+      if (!file) { statusEl.textContent = 'Please select a log file.'; return; }
+
+      btn.disabled = true;
+      statusEl.className = 'status loading';
+      const started = Date.now();
+      const timer = setInterval(() => {
+        const sec = Math.floor((Date.now() - started) / 1000);
+        statusEl.textContent = `Analyzing… (${sec}s) — agents running remediations + cookbooks. Usually 15–45s.`;
+      }, 1000);
+
+      const form = new FormData();
+      form.append('file', file);
+
+      try {
+        const res = await fetch('/api/analyze', { method: 'POST', body: form });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Analysis failed');
+        renderDashboard(data);
+        const sec = Math.floor((Date.now() - started) / 1000);
+        statusEl.className = 'status';
+        statusEl.textContent = `Done in ${sec}s — run ${data.run_id}`;
+        loadRecentRuns();
+      } catch (err) {
+        statusEl.className = 'status';
+        statusEl.textContent = `Error: ${err.message}`;
+      } finally {
+        clearInterval(timer);
+        btn.disabled = false;
+      }
+    }
+
+    function downloadJson() {
+      if (!currentData) return;
+      const blob = new Blob([JSON.stringify(currentData, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `incident-analysis-${currentData.run_id}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function openChartModal() {
+      if (!currentData || !currentData.issues?.length) {
+        statusEl.textContent = 'Run an analysis first to view the pie chart.';
+        return;
+      }
+      chartModal.classList.remove('hidden');
+      renderPieChart(currentData, chartMode);
+    }
+
+    function closeChart() {
+      chartModal.classList.add('hidden');
+    }
+
+    function countByField(issues, field) {
+      const counts = {};
+      issues.forEach(i => {
+        const key = i[field] || 'unknown';
+        counts[key] = (counts[key] || 0) + 1;
+      });
+      return counts;
+    }
+
+    function renderPieChart(data, mode) {
+      const canvas = document.getElementById('issuePieChart');
+      const counts = countByField(data.issues, mode === 'severity' ? 'severity' : 'category');
+      const labels = Object.keys(counts);
+      const values = Object.values(counts);
+      const colors = mode === 'severity'
+        ? labels.map(l => SEVERITY_COLORS[l] || '#64748b')
+        : labels.map((_, i) => CHART_COLORS[i % CHART_COLORS.length]);
+
+      if (pieChart) pieChart.destroy();
+      pieChart = new Chart(canvas, {
+        type: 'pie',
+        data: {
+          labels: labels.map(l => l.charAt(0).toUpperCase() + l.slice(1)),
+          datasets: [{
+            data: values,
+            backgroundColor: colors,
+            borderColor: '#131b2b',
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { color: '#e8edf5', padding: 14, font: { size: 12 } }
+            },
+            tooltip: {
+              callbacks: {
+                label(ctx) {
+                  const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+                  const pct = ((ctx.raw / total) * 100).toFixed(1);
+                  return ` ${ctx.label}: ${ctx.raw} (${pct}%)`;
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    const AGENT_ORDER = ['log_classifier', 'remediation', 'cookbook_synthesizer', 'jira_ticket', 'notification'];
+    const AGENT_LABELS = {
+      log_classifier: 'Log Classifier',
+      remediation: 'Remediation',
+      cookbook_synthesizer: 'Cookbook',
+      jira_ticket: 'JIRA',
+      notification: 'Slack'
+    };
+
+    function kpiCard(icon, value, label, extraClass = '') {
+      return `<div class="kpi ${extraClass}">
+        <div class="kpi-icon"><img src="/static/icons/${icon}.svg" alt="${label}" /></div>
+        <div class="val">${value}</div>
+        <div class="lbl">${label}</div>
+      </div>`;
+    }
+
+    function renderDashboard(data) {
+      currentData = data;
+      document.getElementById('dashboard').classList.remove('hidden');
+      headerActions.classList.remove('hidden');
+      apiDownloadLink.href = `/api/runs/${data.run_id}/download`;
+
+      document.getElementById('kpiGrid').innerHTML =
+        kpiCard('issues', data.issue_count, 'Issues') +
+        kpiCard('critical', data.critical_count, 'Critical', 'critical') +
+        kpiCard('agents', data.traces.length, 'Agents Run', 'agents') +
+        kpiCard('slack', data.slack_posted ? '✓' : '—', 'Slack', data.slack_posted ? 'ok' : 'warn') +
+        kpiCard('jira', data.jira_tickets_created, 'JIRA Tickets', data.jira_tickets_created ? 'ok' : 'warn') +
+        kpiCard('cookbook', data.cookbook.length, 'Cookbooks', 'cookbooks');
+
+      const traceMap = {};
+      (data.traces || []).forEach(t => { traceMap[t.agent] = t; });
+
+      document.getElementById('pipeline').innerHTML = AGENT_ORDER.map((name, i) => {
+        const t = traceMap[name];
+        const cls = t ? (t.status === 'failed' ? 'fail' : 'done') : '';
+        const icon = t ? (t.status === 'failed' ? '✗' : '✓') : '○';
+        const arrow = i < AGENT_ORDER.length - 1 ? '<span class="pipe-arrow">→</span>' : '';
+        return `<div class="pipe-step ${cls}"><span class="icon">${icon}</span>${AGENT_LABELS[name] || name}</div>${arrow}`;
+      }).join('');
+
+      document.getElementById('issues').innerHTML = data.issues.length
+        ? data.issues.map((issue, i) => {
+            const rem = data.remediations[i] || {};
+            const book = data.cookbook[i] || {};
+            const ticket = (data.jira_tickets || []).find(j => j.issue_id === issue.id);
+            return `<div class="issue-card">
+              <span class="badge ${issue.severity}">${issue.severity}</span>
+              <span class="cat-tag">${issue.category}</span>
+              <strong style="display:block;margin:.4rem 0 .25rem">${esc(issue.summary)}</strong>
+              <p style="margin:0;font-size:.875rem;color:var(--muted)"><strong>Root cause:</strong> ${esc(rem.root_cause || 'N/A')}</p>
+              <p style="margin:.5rem 0 0;font-size:.875rem"><strong>Fix steps:</strong></p>
+              <ul>${(rem.fix_steps || []).map(s => `<li>${esc(s)}</li>`).join('')}</ul>
+              ${book.title ? `<p style="margin:.5rem 0 0;font-size:.875rem"><strong>Cookbook:</strong> ${esc(book.title)}</p>` : ''}
+              ${ticket?.ticket_url ? `<a class="jira-link" href="${esc(ticket.ticket_url)}" target="_blank">${esc(ticket.ticket_key)}</a>` : ''}
+            </div>`;
+          }).join('')
+        : '<p class="empty">No issues detected</p>';
+
+      document.getElementById('traces').innerHTML = (data.traces || []).map(t => `
+        <div class="trace-item">
+          <div class="trace-dot ${t.status === 'failed' ? 'fail' : t.status === 'skipped' ? 'skip' : ''}"></div>
+          <div>
+            <div class="trace-agent">${esc(t.agent)}</div>
+            <div class="trace-summary">${esc(t.summary)}</div>
+          </div>
+        </div>`).join('') || '<p class="empty">No trace yet</p>';
+
+      const jiraCreated = (data.jira_tickets || []).filter(t => t.created);
+      document.getElementById('jiraSection').innerHTML = jiraCreated.length
+        ? jiraCreated.map(t => `<a class="jira-link" href="${esc(t.ticket_url)}" target="_blank">${esc(t.ticket_key)}${t.assignee_email ? ' → ' + esc(t.assignee_email) : ''}</a>`).join('')
+        : (data.jira_tickets || []).some(t => t.error)
+          ? `<p class="empty">${esc((data.jira_tickets.find(t => t.error) || {}).error || 'No tickets created')}</p>`
+          : '<p class="empty">No JIRA tickets for this run</p>';
+    }
+
+    function esc(s) {
+      if (!s) return '';
+      const d = document.createElement('div');
+      d.textContent = s;
+      return d.innerHTML;
+    }
+  </script>
+</body>
+</html>

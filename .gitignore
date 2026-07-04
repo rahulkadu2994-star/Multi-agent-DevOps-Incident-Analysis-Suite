@@ -1,0 +1,35 @@
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Python cache
+__pycache__/
+*.pyc
+.venv/
+venv/
+env/
+
+# Local uploads
+uploads/
+
+# IDE and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local temporary files
+*.zip
+*.tar
+
+# Secrets and credentials
+*.pem
+*.key
+service-account*.json
+*service-account*.json
+
+# Rendered docs/temp folders
+docx_render/
+deployment_docx_render/
+slack_jira_render/

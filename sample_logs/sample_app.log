@@ -1,0 +1,10 @@
+2024-07-03T10:00:01Z ERROR [payment-service] Connection refused to postgres://db:5432/payments
+2024-07-03T10:00:02Z ERROR [payment-service] SQL timeout waiting for pool connection
+2024-07-03T10:00:05Z WARN  [auth-gateway] Token expired for user session abc123
+2024-07-03T10:00:06Z ERROR [auth-gateway] 401 Unauthorized - invalid credentials
+2024-07-03T10:00:10Z CRITICAL [order-worker] Out of memory: Kill process 8842 (java)
+2024-07-03T10:00:12Z ERROR [order-worker] Pod evicted: node memory pressure
+2024-07-03T10:00:15Z ERROR [api-gateway] 502 Bad Gateway upstream timeout
+2024-07-03T10:00:18Z ERROR [api-gateway] connection reset by peer host=upstream-lb
+2024-07-03T10:00:22Z ERROR [checkout-service] NullPointerException in OrderController.process
+2024-07-03T10:00:25Z FATAL [checkout-service] CrashLoopBackOff pod=checkout-7f8c9d
